@@ -127,7 +127,7 @@ async function initStore(h) {
 //  رسم البطاقات (Canvas → Texture)
 // =====================================================
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
-let LOGO_Y, LOGO_E;
+let LOGO_Y, LOGO_E, LOGO_S;
 const PEN = new Path2D('M13 21h8 M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z');
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -183,7 +183,8 @@ function drawCard(m) {
   x.fillText(sigOf(m), W - 22, H - 50);
   x.fillStyle = '#eef2ee'; x.fillRect(0, H - 34, W, 34);
   x.font = '800 14px Tajawal'; x.fillStyle = '#1fa65a'; x.fillText('#يامال_العز', W - 16, H - 12);
-  x.textAlign = 'left'; x.font = '700 12.5px Tajawal'; x.fillStyle = '#344D47'; x.fillText(SCHOOL.name, 16, H - 12);
+  const ex = LOGO_S ? 42 : 16; if (LOGO_S) x.drawImage(LOGO_S, 12, H - 31, 26, 26 * LOGO_S.height / LOGO_S.width);
+  x.textAlign = 'left'; x.font = '700 12.5px Tajawal'; x.fillStyle = '#344D47'; x.fillText(SCHOOL.name, ex, H - 12);
   x.fillStyle = '#E9954D'; x.fillRect(0, H - 34, 4, 34);
   x.restore();
   return makeTex(c);
@@ -705,7 +706,7 @@ $('#btnCsv').addEventListener('click', async () => {
     document.fonts.load('400 24px "Aref Ruqaa"'), document.fonts.load('800 26px Tajawal'),
     document.fonts.load('700 14px Tajawal'), document.fonts.load('500 18px Tajawal')
   ]).catch(() => {});
-  [LOGO_Y, LOGO_E] = await Promise.all([loadImg('assets/yamal-green.svg'), loadImg('assets/eatizaz-green.svg')]);
+  [LOGO_Y, LOGO_E, LOGO_S] = await Promise.all([loadImg('assets/yamal-green.svg'), loadImg('assets/eatizaz-green.svg'), loadImg('assets/school-emblem.svg')]);
   shadowMat = new THREE.MeshBasicMaterial({ map: drawShadow(), transparent: true, depthWrite: false, opacity: 0.9 });
   ghostMat = new THREE.MeshBasicMaterial({ map: drawGhost(), transparent: true, depthWrite: false });
   buildDecor(); buildChevrons(); buildDust();
