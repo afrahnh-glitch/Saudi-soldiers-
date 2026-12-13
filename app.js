@@ -705,6 +705,37 @@ $('#btnCsv').addEventListener('click', async () => {
   a.download = 'رسائل-يامال-العز.csv'; a.click();
 });
 
+
+// =====================================================
+//  الصوت: يبدأ بصوت منخفض مع أول لمسة (المتصفحات تمنع التشغيل التلقائي)
+// =====================================================
+const VOLUME = 0.22;
+const sound = { el: $('#theme'), btn: $('#snd'), started: false, muted: false, ctx: null, gain: null };
+function startSound() {
+  if (sound.started) return; sound.started = true;
+  const el = sound.el;
+  try {   // GainNode لأن iPhone يتجاهل خاصية volume
+    const AC = window.AudioContext || window.webkitAudioContext;
+    sound.ctx = new AC(); sound.gain = sound.ctx.createGain(); sound.gain.gain.value = 0;
+    sound.ctx.createMediaElementSource(el).connect(sound.gain).connect(sound.ctx.destination);
+    sound.ctx.resume();
+    sound.gain.gain.linearRampToValueAtTime(VOLUME, sound.ctx.currentTime + 2.5);
+  } catch (e) { el.volume = VOLUME; }
+  el.play().then(() => sound.btn.classList.add('on')).catch(() => { sound.started = false; });
+}
+function setMuted(m) {
+  sound.muted = m; sound.btn.classList.toggle('muted', m);
+  sound.btn.setAttribute('aria-label', m ? 'تشغيل الصوت' : 'كتم الصوت');
+  if (sound.gain) sound.gain.gain.setTargetAtTime(m ? 0 : VOLUME, sound.ctx.currentTime, 0.15);
+  else sound.el.muted = m;
+}
+['pointerdown', 'touchend', 'keydown'].forEach((ev) => addEventListener(ev, startSound, { capture: true, passive: true }));
+sound.btn.addEventListener('click', (e) => { e.stopPropagation(); if (!sound.started) return startSound(); setMuted(!sound.muted); });
+document.addEventListener('visibilitychange', () => {
+  if (!sound.started) return;
+  if (document.hidden) sound.el.pause(); else { sound.ctx?.resume(); sound.el.play().catch(() => {}); }
+});
+
 // =====================================================
 //  التشغيل
 // =====================================================
