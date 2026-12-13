@@ -710,32 +710,27 @@ $('#btnCsv').addEventListener('click', async () => {
 //  الصوت: يبدأ بصوت منخفض مع أول لمسة (المتصفحات تمنع التشغيل التلقائي)
 // =====================================================
 const VOLUME = 0.8;
-const sound = { el: $('#theme'), btn: $('#snd'), started: false, muted: false, ctx: null, gain: null };
+const sound = { el: $('#theme'), btn: $('#snd'), started: false, muted: false };
 function startSound() {
   if (sound.started) return; sound.started = true;
-  // تجهيز الصوت يبطئ الرسم لحظيًا، فنعيد قياس السرعة بعده
-  if (fps.on || fps.n === 0) { fps.on = false; setTimeout(() => Object.assign(fps, { on: true, n: 0, t: 0 }), 2500); }
   const el = sound.el;
-  try {   // GainNode لأن iPhone يتجاهل خاصية volume
-    const AC = window.AudioContext || window.webkitAudioContext;
-    sound.ctx = new AC(); sound.gain = sound.ctx.createGain(); sound.gain.gain.value = 0;
-    sound.ctx.createMediaElementSource(el).connect(sound.gain).connect(sound.ctx.destination);
-    sound.ctx.resume();
-    sound.gain.gain.linearRampToValueAtTime(VOLUME, sound.ctx.currentTime + 2.5);
-  } catch (e) { el.volume = VOLUME; }
-  el.play().then(() => sound.btn.classList.add('on')).catch(() => { sound.started = false; });
+  // تشغيل الصوت حتى مع مفتاح الصامت في iPhone (Safari 17+)
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  el.volume = VOLUME; el.muted = sound.muted;
+  const p = el.play();
+  if (p && p.then) p.then(() => sound.btn.classList.add('on')).catch(() => { sound.started = false; });
+  else sound.btn.classList.add('on');
 }
 function setMuted(m) {
   sound.muted = m; sound.btn.classList.toggle('muted', m);
   sound.btn.setAttribute('aria-label', m ? 'تشغيل الصوت' : 'كتم الصوت');
-  if (sound.gain) sound.gain.gain.setTargetAtTime(m ? 0 : VOLUME, sound.ctx.currentTime, 0.15);
-  else sound.el.muted = m;
+  sound.el.muted = m;
 }
-['pointerdown', 'touchend', 'keydown'].forEach((ev) => addEventListener(ev, startSound, { capture: true, passive: true }));
+['touchend', 'click', 'pointerup', 'keydown'].forEach((ev) => addEventListener(ev, startSound, { capture: true, passive: true }));
 sound.btn.addEventListener('click', (e) => { e.stopPropagation(); if (!sound.started) return startSound(); setMuted(!sound.muted); });
 document.addEventListener('visibilitychange', () => {
   if (!sound.started) return;
-  if (document.hidden) sound.el.pause(); else { sound.ctx?.resume(); sound.el.play().catch(() => {}); }
+  if (document.hidden) sound.el.pause(); else sound.el.play().catch(() => {});
 });
 
 // =====================================================
