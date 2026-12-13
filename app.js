@@ -3,7 +3,7 @@
 //  تصميم وإعداد: أ. أفراح الحربي — الثانوية الثانية بعنيزة
 // =====================================================
 import * as THREE from 'three';
-import { firebaseConfig, SCHOOL, GRADES, EXTRA_BLOCKED_WORDS } from './config.js?v=8';
+import { firebaseConfig, SCHOOL, GRADES, EXTRA_BLOCKED_WORDS } from './config.js?v=9';
 
 const gsap = window.gsap;
 const $ = (s) => document.querySelector(s);
@@ -157,11 +157,18 @@ function makeTex(canvas) {
   return t;
 }
 
+// لون التوهج حسب الفئة
+const GLOW = { 'طالبة': '#FF7EB6', 'معلمة': '#F5A04F', 'إدارية': '#F5A04F', 'مديرة المدرسة': '#F5A04F', 'ولي أمر': '#4FC3F7' };
+const PAD = 30;   // مساحة التوهج حول البطاقة داخل الصورة
 function drawCard(m) {
-  const pin = !!m.pinned, k = pin ? 1.7 : 1;
-  const c = document.createElement('canvas'); c.width = TEX_W * k; c.height = TEX_H * k;
+  const pin = !!m.pinned, k = pin ? 1.4 : 1;
+  const c = document.createElement('canvas'); c.width = (TEX_W + PAD * 2) * k; c.height = (TEX_H + PAD * 2) * k;
   const x = c.getContext('2d'); x.direction = 'rtl'; x.scale(k, k);
   const W = TEX_W, H = TEX_H;
+  const glow = GLOW[m.role] || (pin ? '#F5A04F' : '#FF7EB6');
+  x.save(); x.shadowColor = glow; x.shadowBlur = 26; x.fillStyle = glow;
+  roundRect(x, PAD, PAD, W, H, 16); x.fill(); x.fill(); x.restore();
+  x.translate(PAD, PAD);
   roundRect(x, 0, 0, W, H, 16); x.save(); x.clip();
   x.fillStyle = '#fbf9f1'; x.fillRect(0, 0, W, H);
   x.fillStyle = '#14504a'; x.fillRect(0, 0, W, 12);
@@ -282,6 +289,7 @@ const dir = new THREE.DirectionalLight(0xffffff, 1.6); dir.position.set(3, 6, 5)
 
 const wall = new THREE.Group(); scene.add(wall);
 const cardGeo = new THREE.PlaneGeometry(CW, CH);
+const cardGeoGlow = new THREE.PlaneGeometry(CW * (TEX_W + 60) / TEX_W, CH * (TEX_H + 60) / TEX_H);
 let ghostMat;
 
 // الشريط العلوي والسفلي
@@ -368,7 +376,7 @@ function slotsCount() {
 }
 function makeObj(material, isGhost) {
   const obj = new THREE.Group();
-  const mesh = new THREE.Mesh(cardGeo, material); obj.add(mesh);
+  const mesh = new THREE.Mesh(isGhost ? cardGeo : cardGeoGlow, material); obj.add(mesh);
   obj.userData.mesh = mesh; mesh.userData.isGhost = isGhost;
   wall.add(obj); return obj;
 }
