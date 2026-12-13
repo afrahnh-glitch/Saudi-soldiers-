@@ -580,8 +580,8 @@ function loop() {
   renderer.render(scene, camera);
   // قياس السرعة: إن كان الجهاز بطيئًا نخفض الجودة تلقائيًا
   if (fps.on) { fps.n++; fps.t += dt;
-    if (fps.t > 2.5) { const avg = fps.n / fps.t; fps.on = false;
-      if (avg < 48 && quality > 1) { quality = 1; resize(); if (avg < 35) dust.visible = false; }
+    if (fps.t > 4) { const avg = fps.n / fps.t; fps.on = false;
+      if (avg < 40) dust.visible = false;   // الجودة ثابتة؛ نخفي الجزيئات فقط في الأجهزة البطيئة فعلًا
     } }
 }
 const fps = { on: false, n: 0, t: 0 };
@@ -713,6 +713,8 @@ const VOLUME = 0.8;
 const sound = { el: $('#theme'), btn: $('#snd'), started: false, muted: false, ctx: null, gain: null };
 function startSound() {
   if (sound.started) return; sound.started = true;
+  // تجهيز الصوت يبطئ الرسم لحظيًا، فنعيد قياس السرعة بعده
+  if (fps.on || fps.n === 0) { fps.on = false; setTimeout(() => Object.assign(fps, { on: true, n: 0, t: 0 }), 2500); }
   const el = sound.el;
   try {   // GainNode لأن iPhone يتجاهل خاصية volume
     const AC = window.AudioContext || window.webkitAudioContext;
