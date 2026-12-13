@@ -87,7 +87,8 @@ async function initStore(h) {
     store.all = async () => list;
     store.login = async () => { setAdmin(true); };
     store.logout = async () => { setAdmin(false); };
-    h.initial(list.slice(0, MAX_MSGS)); h.count(list.length);
+    h.initial(list.slice(0, MAX_MSGS)); h.count(list.length + 1);
+    h.pinned([{ id: 'p0', name: 'أ. هيفاء الريس', role: 'مديرة المدرسة', grade: '', pinned: true, t: Date.now(), text: 'إلى أبطالنا المرابطين..\nباسم منسوبات وطالبات الثانوية الثانية بعنيزة نرفع لكم أسمى عبارات الشكر والعرفان، فأنتم الدرع الحصين، ودعواتنا لكم لا تنقطع.' }]);
     return;
   }
   const V = '10.14.1', base = `https://www.gstatic.com/firebasejs/${V}/`;
@@ -98,7 +99,7 @@ async function initStore(h) {
   const db = fs.getFirestore(app);
   const auth = au.getAuth(app);
   const col = fs.collection(db, 'messages');
-  const toMsg = (d) => { const x = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, name: x.name, role: x.role, grade: x.grade || '', text: x.text, t: x.createdAt?.toMillis?.() || Date.now() }; };
+  const toMsg = (d) => { const x = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, name: x.name, role: x.role, grade: x.grade || '', text: x.text, t: x.createdAt?.toMillis?.() || Date.now(), pinned: x.pinned === true, label: x.label || '' }; };
 
   let first = true, countTimer;
   const refreshCount = () => { clearTimeout(countTimer); countTimer = setTimeout(async () => {
@@ -113,6 +114,9 @@ async function initStore(h) {
     });
     refreshCount();
   }, (e) => { console.error(e); h.initial([]); });
+
+  // الرسائل المثبتة (يضاف لها الحقل pinned = true من لوحة Firebase)
+  fs.onSnapshot(fs.query(col, fs.where('pinned', '==', true)), (snap) => h.pinned(snap.docs.map(toMsg)), (e) => console.warn(e));
 
   store.add = async (m) => {
     const ref = fs.doc(col); myIds.add(ref.id);
@@ -154,18 +158,19 @@ function makeTex(canvas) {
 }
 
 function drawCard(m) {
-  const c = document.createElement('canvas'); c.width = TEX_W; c.height = TEX_H;
-  const x = c.getContext('2d'); x.direction = 'rtl';
+  const pin = !!m.pinned, k = pin ? 1.7 : 1;
+  const c = document.createElement('canvas'); c.width = TEX_W * k; c.height = TEX_H * k;
+  const x = c.getContext('2d'); x.direction = 'rtl'; x.scale(k, k);
   const W = TEX_W, H = TEX_H;
   roundRect(x, 0, 0, W, H, 16); x.save(); x.clip();
   x.fillStyle = '#fbf9f1'; x.fillRect(0, 0, W, H);
   x.fillStyle = '#14504a'; x.fillRect(0, 0, W, 12);
-  x.fillStyle = '#1fa65a'; x.fillRect(0, 12, W, 4);
+  x.fillStyle = pin ? '#E9954D' : '#1fa65a'; x.fillRect(0, 12, W, 4);
   if (LOGO_E) x.drawImage(LOGO_E, W - 22 - 66, 28, 66, 66 * LOGO_E.height / LOGO_E.width);
   if (LOGO_Y) x.drawImage(LOGO_Y, 22, 32, 80, 80 * LOGO_Y.height / LOGO_Y.width);
-  x.textAlign = 'center'; x.fillStyle = '#14504a'; x.font = '800 25px Tajawal';
-  x.fillText('رسالة إلى بطل', W / 2, 88);
-  x.fillStyle = '#1fa65a'; x.fillRect(W / 2 - 20, 98, 40, 3);
+  x.textAlign = 'center'; x.fillStyle = '#14504a'; x.font = pin ? '800 22px Tajawal' : '800 25px Tajawal';
+  x.fillText(pin ? (m.label || 'رسالة مديرة المدرسة') : 'رسالة إلى بطل', W / 2, 88);
+  x.fillStyle = pin ? '#E9954D' : '#1fa65a'; x.fillRect(W / 2 - 20, 98, 40, 3);
 
   // النص بخط الرقعة مع سطور الورقة
   const top = 116, bottom = H - 78, maxW = W - 44;
@@ -189,6 +194,7 @@ function drawCard(m) {
   x.textAlign = 'left'; x.font = '700 12.5px Tajawal'; x.fillStyle = '#344D47'; x.fillText(SCHOOL.name, ex, H - 12);
   x.fillStyle = '#E9954D'; x.fillRect(0, H - 34, 4, 34);
   x.restore();
+  if (pin) { roundRect(x, 1.5, 1.5, W - 3, H - 3, 15); x.lineWidth = 3; x.strokeStyle = '#E9954D'; x.stroke(); }
   return makeTex(c);
 }
 
@@ -213,6 +219,14 @@ function drawShadow() {
   g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = g; x.fillRect(0, 0, 128, 128); return makeTex(c);
 }
+
+function drawGlow() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d'); const g = x.createRadialGradient(128, 128, 20, 128, 128, 128);
+  g.addColorStop(0, 'rgba(233,149,77,0.55)'); g.addColorStop(0.5, 'rgba(233,149,77,0.18)'); g.addColorStop(1, 'rgba(233,149,77,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256); return makeTex(c);
+}
+let glowMat;
 
 function drawBand() {
   const c = document.createElement('canvas'); c.width = 2048; c.height = 96;
@@ -340,7 +354,13 @@ const cards = [];   // رسائل
 const ghosts = [];  // أماكن فارغة
 const view = { rot: 0 };
 
-function slotOf(i) { const col = Math.floor(i / ROWS); return { a: -col * STEP, y: ROW_Y[i % ROWS] }; }
+const pins = [];                         // الرسائل المثبتة (رسالة المديرة)
+const pinIds = new Set();
+const PIN_S = 1.45, PIN_R = R - 2.4, PSTEP = 0.52;
+const regOffset = () => (pins.length ? pins.length * PSTEP + 0.04 : 0);
+function slotOf(i) { const col = Math.floor(i / ROWS); return { a: -(regOffset() + col * STEP), y: ROW_Y[i % ROWS], s: 1 }; }
+function pinSlot(k) { return { a: -k * PSTEP, y: 0.1, s: PIN_S, r: PIN_R }; }
+let T = 0;
 function slotsCount() {
   const n = cards.length;
   return Math.min(MAXCOL * ROWS, Math.max(ROWS * 8, Math.ceil((n + 1) / ROWS) * ROWS + ROWS));
@@ -354,17 +374,18 @@ function makeObj(material, isGhost) {
 function place(c) {
   const { a, y, r, s, tilt, hov } = c.st;
   const rr = r - hov * 0.45;
-  c.obj.position.set(rr * Math.sin(a), y, -rr * Math.cos(a));
+  c.obj.position.set(rr * Math.sin(a), y + (c.pin ? Math.sin(T * 1.3) * 0.07 : 0), -rr * Math.cos(a));
   c.obj.rotation.set(0, -a, tilt * (1 - hov));
   c.obj.scale.setScalar(s * (1 + hov * 0.05));
 }
 function newCard(m) {
   const mat = new THREE.MeshBasicMaterial({ map: drawCard(m), transparent: true });
-  const c = { m, obj: makeObj(mat, false), st: { a: 0, y: 0, r: R, s: 1, tilt: (Math.random() - 0.5) * 0.06, hov: 0 } };
+  const c = { m, pin: !!m.pinned, obj: makeObj(mat, false), st: { a: 0, y: 0, r: R, s: 1, tilt: m.pinned ? 0 : (Math.random() - 0.5) * 0.06, hov: 0 } };
+  if (c.pin) { const gl = new THREE.Mesh(cardGeo, glowMat); gl.scale.set(1.9, 1.6, 1); gl.position.z = -0.08; c.obj.add(gl); c.obj.renderOrder = 1; }
   c.obj.userData.mesh.userData.card = c; return c;
 }
 function disposeCard(c) {
-  wall.remove(c.obj); const mat = c.obj.userData.mesh.material;
+  wall.remove(c.obj); gsap.killTweensOf(c.st); const mat = c.obj.userData.mesh.material;
   if (mat !== ghostMat) { mat.map?.dispose(); mat.dispose(); }
 }
 function syncGhosts(anim) {
@@ -381,6 +402,11 @@ function syncGhosts(anim) {
   });
 }
 function layout(anim = true, skip = null) {
+  pins.forEach((c, k) => {
+    const s = pinSlot(k);
+    if (anim) gsap.to(c.st, { a: s.a, y: s.y, r: s.r, s: s.s, duration: 1.1, ease: 'power3.inOut', overwrite: 'auto' });
+    else Object.assign(c.st, { a: s.a, y: s.y, r: s.r, s: s.s });
+  });
   cards.forEach((c, i) => {
     if (c === skip) return; const s = slotOf(i);
     if (anim) gsap.to(c.st, { a: s.a, y: s.y, r: R, s: 1, duration: 1.1, ease: 'power3.inOut', delay: Math.min(i, 20) * 0.015, overwrite: 'auto' });
@@ -390,11 +416,11 @@ function layout(anim = true, skip = null) {
 }
 const bounds = () => {
   const cols = slotsCount() / ROWS;
-  return { min: -(cols - 1) * STEP, max: 0, full: cols * STEP > Math.PI * 1.9 };
+  return { min: -(regOffset() + (cols - 1) * STEP), max: 0, full: regOffset() + cols * STEP > Math.PI * 1.9 };
 };
 
 // ---------- البيانات → الجدار ----------
-let ready = false, queued = [];
+let ready = false, queued = [], pendingPins = null;
 const handlers = {
   initial(list) {
     list.forEach((m) => cards.push(newCard(m)));
@@ -402,16 +428,33 @@ const handlers = {
     cards.forEach((c, i) => { const s = slotOf(i); Object.assign(c.st, { a: s.a + (Math.random() - 0.5) * 0.6, y: s.y + (Math.random() - 0.5) * 6, r: R + 10 + Math.random() * 6, s: 0.6 }); });
     syncGhosts(false); ghosts.forEach((g) => (g.st.r = R + 8));
     ready = true; intro(); queued.forEach(([m, mine]) => handlers.added(m, mine)); queued = [];
+    if (pendingPins) { const p = pendingPins; pendingPins = null; handlers.pinned(p); }
+  },
+  pinned(list) {
+    if (!ready) { pendingPins = list; return; }
+    const ids = new Set(list.map((m) => m.id));
+    for (let k = pins.length - 1; k >= 0; k--) if (!ids.has(pins[k].m.id)) { const [p] = pins.splice(k, 1); pinIds.delete(p.m.id); gsap.to(p.st, { s: 0, duration: 0.4, onComplete: () => disposeCard(p) }); }
+    list.forEach((m) => {
+      if (pinIds.has(m.id)) return;
+      const i = cards.findIndex((c) => c.m.id === m.id);
+      if (i >= 0) { const [old] = cards.splice(i, 1); disposeCard(old); }
+      const c = newCard({ ...m, pinned: true }); pinIds.add(m.id);
+      Object.assign(c.st, { a: 0, y: 6, r: R + 6, s: 0.5 }); pins.push(c);
+    });
+    layout(true);
+    if (!gsap.isTweening(view) && idle < 4) gsap.to(view, { rot: homeRot(), duration: 1.2, ease: 'power2.inOut' });
   },
   added(m, mine) {
     if (!ready) { queued.push([m, mine]); return; }
-    if (cards.some((c) => c.m.id === m.id)) return;
+    if (pinIds.has(m.id) || m.pinned || cards.some((c) => c.m.id === m.id)) return;
     const c = newCard(m); cards.unshift(c);
     if (cards.length > MAX_MSGS) { const old = cards.pop(); gsap.to(old.st, { s: 0, duration: 0.5, onComplete: () => disposeCard(old) }); }
     if (mine) flyIn(c); else { Object.assign(c.st, { a: 0, y: ROW_Y[0] + 4, r: R + 8, s: 0.5 }); layout(true); }
     idle = 0;
   },
   removed(id) {
+    const pi = pins.findIndex((c) => c.m.id === id);
+    if (pi >= 0) { const [p] = pins.splice(pi, 1); pinIds.delete(id); disposeCard(p); layout(true); return; }
     const i = cards.findIndex((c) => c.m.id === id); if (i < 0) return;
     const [c] = cards.splice(i, 1);
     gsap.to(c.st, { s: 0, r: R + 2, duration: 0.5, ease: 'back.in(2)', onComplete: () => { disposeCard(c); } });
@@ -425,7 +468,7 @@ const handlers = {
 };
 
 // ---------- الحركات ----------
-const homeRot = () => Math.max(bounds().min, camera.aspect < 0.8 ? -STEP * 0.5 : -STEP);
+const homeRot = () => pins.length ? (camera.aspect < 0.8 ? 0 : -STEP * 0.8) : Math.max(bounds().min, camera.aspect < 0.8 ? -STEP * 0.5 : -STEP);
 function intro() {
   $('#loader').classList.add('out');
   const d = REDUCED ? 0.01 : 1;
@@ -442,14 +485,15 @@ function intro() {
 function flyIn(c) {
   vel = 0; idle = 0;
   const d = REDUCED ? 0.01 : 1;
-  gsap.to(view, { rot: homeRot(), duration: 0.9 * d, ease: 'power2.inOut' });
-  // تبدأ البطاقة قريبة جدًا من العين ثم تطير إلى مكانها
-  Object.assign(c.st, { a: 0, y: -0.2, r: -(camera.position.z - 2.4), s: 0.9, tilt: 0.25 });
-  layout(true, c);
   const s = slotOf(0);
+  const tr = pins.length ? (camera.aspect < 0.8 ? s.a : Math.min(0, s.a + STEP)) : homeRot();
+  gsap.killTweensOf(view); gsap.to(view, { rot: tr, duration: 0.9 * d, ease: 'power2.inOut' });
+  // تبدأ البطاقة قريبة جدًا من العين ثم تطير إلى مكانها
+  Object.assign(c.st, { a: tr, y: -0.2, r: -(camera.position.z - 2.4), s: 0.9, tilt: 0.25 });
+  layout(true, c);
   gsap.timeline()
     .to(c.st, { r: -(camera.position.z - 2.9), tilt: -0.05, duration: 0.6 * d, ease: 'power2.out' })
-    .to(c.st, { r: R, y: s.y, s: 1, tilt: (Math.random() - 0.5) * 0.06, duration: 1.4 * d, ease: 'power3.inOut', onComplete: () => burst(c) });
+    .to(c.st, { a: s.a, r: R, y: s.y, s: 1, tilt: (Math.random() - 0.5) * 0.06, duration: 1.4 * d, ease: 'power3.inOut', onComplete: () => burst(c) });
 }
 
 function burst(c) {
@@ -477,7 +521,7 @@ function pick(e) {
   const r = canvas.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const meshes = [...cards, ...ghosts].map((c) => c.obj.userData.mesh);
+  const meshes = [...pins, ...cards, ...ghosts].map((c) => c.obj.userData.mesh);
   const hit = ray.intersectObjects(meshes, false)[0];
   return hit ? hit.object.userData.card : null;
 }
@@ -558,7 +602,7 @@ function loop() {
   }
   wall.rotation.y = view.rot;
 
-  cards.forEach(place); ghosts.forEach(place);
+  T = t; pins.forEach(place); cards.forEach(place); ghosts.forEach(place);
   ghostMat.opacity = 0.75 + Math.sin(t * 2) * 0.25;
 
   chevrons.forEach((m) => {
@@ -663,7 +707,7 @@ function toast(msg) {
 
 // ---------- القراءة ----------
 let reading = null;
-function openRead(m) { reading = m; $('#rText').textContent = m.text; $('#rSig').textContent = sigOf(m); openModal('#mRead'); }
+function openRead(m) { reading = m; $('#mRead h2').textContent = m.pinned ? (m.label || 'رسالة مديرة المدرسة') : 'رسالة إلى بطل'; $('#rText').textContent = m.text; $('#rSig').textContent = sigOf(m); openModal('#mRead'); }
 $('#btnDel').addEventListener('click', async () => {
   if (!reading || !confirmDel()) return;
   try { await store.remove(reading.id); closeModal('#mRead'); } catch (e) { alert('تعذّر الحذف'); }
@@ -744,6 +788,7 @@ document.addEventListener('visibilitychange', () => {
   ]).catch(() => {});
   [LOGO_Y, LOGO_E, LOGO_S] = await Promise.all([loadImg('assets/yamal-green.svg'), loadImg('assets/eatizaz-green.svg'), loadImg('assets/school-emblem.svg')]);
   ghostMat = new THREE.MeshBasicMaterial({ map: drawGhost(), transparent: true, depthWrite: false });
+  glowMat = new THREE.MeshBasicMaterial({ map: drawGlow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   buildDecor(); buildChevrons(); buildDust();
   loop();
   maybeLogin();
