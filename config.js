@@ -5,12 +5,12 @@
 // 1) الصقي هنا إعدادات مشروع Firebase (من Project settings › Your apps › Web app)
 //    إذا بقيت فارغة تعمل الصفحة في «وضع التجربة» برسائل نموذجية ولا تحفظ شيئًا.
 export const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyB8TMOzldExKD88UYJmRPvZjh2AXgxB0SU",
+  authDomain: "saudi-soldiers.firebaseapp.com",
+  projectId: "saudi-soldiers",
+  storageBucket: "saudi-soldiers.firebasestorage.app",
+  messagingSenderId: "675489484847",
+  appId: "1:675489484847:web:26061bfb0724fa18fa36da"
 };
 
 // 2) بيانات المدرسة
