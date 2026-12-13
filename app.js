@@ -709,7 +709,7 @@ $('#btnCsv').addEventListener('click', async () => {
 // =====================================================
 //  الصوت: يبدأ بصوت منخفض مع أول لمسة (المتصفحات تمنع التشغيل التلقائي)
 // =====================================================
-const VOLUME = 0.22;
+const VOLUME = 0.8;
 const sound = { el: $('#theme'), btn: $('#snd'), started: false, muted: false, ctx: null, gain: null };
 function startSound() {
   if (sound.started) return; sound.started = true;
