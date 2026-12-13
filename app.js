@@ -3,7 +3,7 @@
 //  تصميم وإعداد: أ. أفراح الحربي — الثانوية الثانية بعنيزة
 // =====================================================
 import * as THREE from 'three';
-import { firebaseConfig, SCHOOL, GRADES, EXTRA_BLOCKED_WORDS } from './config.js?v=7';
+import { firebaseConfig, SCHOOL, GRADES, EXTRA_BLOCKED_WORDS } from './config.js?v=8';
 
 const gsap = window.gsap;
 const $ = (s) => document.querySelector(s);
@@ -356,13 +356,14 @@ const view = { rot: 0 };
 
 const pins = [];                         // الرسائل المثبتة (رسالة المديرة)
 const pinIds = new Set();
-const PIN_S = 1.45, PIN_R = R - 2.4, PSTEP = 0.52;
-const regOffset = () => (pins.length ? pins.length * PSTEP + 0.04 : 0);
-function slotOf(i) { const col = Math.floor(i / ROWS); return { a: -(regOffset() + col * STEP), y: ROW_Y[i % ROWS], s: 1 }; }
-function pinSlot(k) { return { a: -k * PSTEP, y: 0.1, s: PIN_S, r: PIN_R }; }
+// المثبتة تأخذ أول الأماكن في الجدار بنفس حجم بقية الرسائل
+const regOffset = () => 0;
+function baseSlot(j) { const col = Math.floor(j / ROWS); return { a: -col * STEP, y: ROW_Y[j % ROWS], s: 1, r: R }; }
+function slotOf(i) { return baseSlot(i + pins.length); }
+function pinSlot(k) { return baseSlot(k); }
 let T = 0;
 function slotsCount() {
-  const n = cards.length;
+  const n = cards.length + pins.length;
   return Math.min(MAXCOL * ROWS, Math.max(ROWS * 8, Math.ceil((n + 1) / ROWS) * ROWS + ROWS));
 }
 function makeObj(material, isGhost) {
@@ -374,14 +375,13 @@ function makeObj(material, isGhost) {
 function place(c) {
   const { a, y, r, s, tilt, hov } = c.st;
   const rr = r - hov * 0.45;
-  c.obj.position.set(rr * Math.sin(a), y + (c.pin ? Math.sin(T * 1.3) * 0.07 : 0), -rr * Math.cos(a));
+  c.obj.position.set(rr * Math.sin(a), y, -rr * Math.cos(a));
   c.obj.rotation.set(0, -a, tilt * (1 - hov));
   c.obj.scale.setScalar(s * (1 + hov * 0.05));
 }
 function newCard(m) {
   const mat = new THREE.MeshBasicMaterial({ map: drawCard(m), transparent: true });
   const c = { m, pin: !!m.pinned, obj: makeObj(mat, false), st: { a: 0, y: 0, r: R, s: 1, tilt: m.pinned ? 0 : (Math.random() - 0.5) * 0.06, hov: 0 } };
-  if (c.pin) { const gl = new THREE.Mesh(cardGeo, glowMat); gl.scale.set(1.9, 1.6, 1); gl.position.z = -0.08; c.obj.add(gl); c.obj.renderOrder = 1; }
   c.obj.userData.mesh.userData.card = c; return c;
 }
 function disposeCard(c) {
@@ -389,7 +389,7 @@ function disposeCard(c) {
   if (mat !== ghostMat) { mat.map?.dispose(); mat.dispose(); }
 }
 function syncGhosts(anim) {
-  const need = slotsCount() - cards.length;
+  const need = slotsCount() - cards.length - pins.length;
   while (ghosts.length < need) {
     const g = { obj: makeObj(ghostMat, true), st: { a: 0, y: 0, r: R + 6, s: 1, tilt: 0, hov: 0 } };
     g.obj.userData.mesh.userData.card = g; const s = slotOf(cards.length + ghosts.length); g.st.a = s.a; g.st.y = s.y; ghosts.push(g);
@@ -468,7 +468,7 @@ const handlers = {
 };
 
 // ---------- الحركات ----------
-const homeRot = () => pins.length ? (camera.aspect < 0.8 ? 0 : -STEP * 0.8) : Math.max(bounds().min, camera.aspect < 0.8 ? -STEP * 0.5 : -STEP);
+const homeRot = () => Math.max(bounds().min, camera.aspect < 0.8 ? -STEP * 0.5 : -STEP);
 function intro() {
   $('#loader').classList.add('out');
   const d = REDUCED ? 0.01 : 1;
@@ -486,7 +486,7 @@ function flyIn(c) {
   vel = 0; idle = 0;
   const d = REDUCED ? 0.01 : 1;
   const s = slotOf(0);
-  const tr = pins.length ? (camera.aspect < 0.8 ? s.a : Math.min(0, s.a + STEP)) : homeRot();
+  const tr = homeRot();
   gsap.killTweensOf(view); gsap.to(view, { rot: tr, duration: 0.9 * d, ease: 'power2.inOut' });
   // تبدأ البطاقة قريبة جدًا من العين ثم تطير إلى مكانها
   Object.assign(c.st, { a: tr, y: -0.2, r: -(camera.position.z - 2.4), s: 0.9, tilt: 0.25 });
