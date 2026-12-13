@@ -3,7 +3,7 @@
 //  تصميم وإعداد: أ. أفراح الحربي — الثانوية الثانية بعنيزة
 // =====================================================
 import * as THREE from 'three';
-import { firebaseConfig, SCHOOL, GRADES, EXTRA_BLOCKED_WORDS } from './config.js';
+import { firebaseConfig, SCHOOL, GRADES, EXTRA_BLOCKED_WORDS } from './config.js?v=7';
 
 const gsap = window.gsap;
 const $ = (s) => document.querySelector(s);
