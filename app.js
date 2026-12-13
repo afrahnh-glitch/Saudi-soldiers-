@@ -8,6 +8,8 @@ import { firebaseConfig, SCHOOL, GRADES, EXTRA_BLOCKED_WORDS } from './config.js
 const gsap = window.gsap;
 const $ = (s) => document.querySelector(s);
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth < 820;
+let quality = MOBILE ? 1.5 : 2;   // أقصى كثافة بكسل
 
 // ---------- إعدادات الجدار ----------
 const R = 8;                 // نصف قطر الجدار
@@ -16,7 +18,7 @@ const CW = 1.75, CH = 2.19;  // مقاس البطاقة
 const ROW_Y = [2.5, 0, -2.5];
 const STEP = (CW + 0.32) / R;
 const MAXCOL = 22;
-const MAX_MSGS = 60;         // أحدث 60 رسالة تظهر على الجدار
+const MAX_MSGS = MOBILE ? 42 : 60;         // أحدث 60 رسالة تظهر على الجدار
 const TEX_W = 360, TEX_H = 450;
 
 // ---------- النصوص الثابتة ----------
@@ -249,7 +251,7 @@ function drawFloor() {
 const canvas = $('#scene');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: 'high-performance', stencil: false });
 } catch (e) {
   $('#loader .box').innerHTML = '<p style="max-width:280px;text-align:center;line-height:1.7">جهازك لا يدعم العرض ثلاثي الأبعاد، لكن يمكنك كتابة رسالتك من الزر بالأسفل.</p>';
 }
@@ -266,8 +268,7 @@ const dir = new THREE.DirectionalLight(0xffffff, 1.6); dir.position.set(3, 6, 5)
 
 const wall = new THREE.Group(); scene.add(wall);
 const cardGeo = new THREE.PlaneGeometry(CW, CH);
-const shadowGeo = new THREE.PlaneGeometry(CW * 1.35, CH * 1.3);
-let shadowMat, ghostMat;
+let ghostMat;
 
 // الشريط العلوي والسفلي
 let bandTop, bandBottom;
@@ -305,8 +306,8 @@ function buildChevrons() {
     [3.6, 3.6, -2, 0.6, 0xe9dcc8, 0.28], [0.8, 4.3, -5.4, 0.45, 0x1fa65a, 0.45], [-6.2, 0.2, -6.5, 1.1, 0xffffff, 0.05],
     [5.6, 0.8, -5.6, 1.1, 0x1fa65a, 0.22], [1.8, -4, -2.6, 0.5, 0xe9954d, 0.32]
   ];
-  defs.forEach(([x, y, z, sc, col, op], i) => {
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: op, roughness: 0.35, metalness: 0.15, depthWrite: false }));
+  (MOBILE ? defs.filter((_, i) => i % 2 === 0) : defs).forEach(([x, y, z, sc, col, op], i) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false }));
     m.position.set(x, y, z); m.scale.setScalar(sc); m.rotation.y = (x > 0 ? -1 : 1) * 0.4;
     m.userData = { base: m.position.clone(), ph: i * 1.3, sp: 0.3 + (i % 3) * 0.12 };
     chevGroup.add(m); chevrons.push(m);
@@ -316,7 +317,7 @@ function buildChevrons() {
 // الجزيئات المضيئة
 let dust;
 function buildDust() {
-  const N = 420, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), speed = new Float32Array(N);
+  const N = MOBILE ? 140 : 420, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), speed = new Float32Array(N);
   const cA = new THREE.Color('#ffffff'), cB = new THREE.Color('#27c06a'), cC = new THREE.Color('#E9DDC8');
   for (let i = 0; i < N; i++) {
     const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 6.2;
@@ -346,7 +347,6 @@ function slotsCount() {
 }
 function makeObj(material, isGhost) {
   const obj = new THREE.Group();
-  const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.position.set(0.06, -0.1, -0.06); obj.add(sh);
   const mesh = new THREE.Mesh(cardGeo, material); obj.add(mesh);
   obj.userData.mesh = mesh; mesh.userData.isGhost = isGhost;
   wall.add(obj); return obj;
@@ -436,6 +436,7 @@ function intro() {
   cards.forEach((c, i) => { const s = slotOf(i); gsap.to(c.st, { a: s.a, y: s.y, r: R, s: 1, duration: 1.8 * d, ease: 'expo.out', delay: (0.4 + i * 0.035) * d }); });
   ghosts.forEach((g, k) => gsap.to(g.st, { r: R, duration: 1.4 * d, ease: 'expo.out', delay: (0.9 + k * 0.03) * d }));
   setTimeout(() => { $('#hint').style.opacity = 0; }, 9000);
+  setTimeout(() => { Object.assign(fps, { on: true, n: 0, t: 0 }); }, 3000);
 }
 
 function flyIn(c) {
@@ -526,7 +527,7 @@ addEventListener('keydown', (e) => {
 // =====================================================
 function resize() {
   const w = innerWidth, h = innerHeight;
-  renderer?.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer?.setSize(w, h, false);
+  renderer?.setPixelRatio(Math.min(devicePixelRatio, quality)); renderer?.setSize(w, h, false);
   camera.aspect = w / h;
   // على الجوال العمودي نبعد الكاميرا ونوسع الزاوية قليلاً
   camera.fov = camera.aspect < 0.8 ? 66 : 55;
@@ -539,6 +540,7 @@ const clock = new THREE.Clock();
 function loop() {
   requestAnimationFrame(loop);
   if (document.hidden || !renderer) return;
+  if (document.querySelector('.modal.open') && !gsap.isTweening(view)) { clock.getDelta(); return; }   // لا رسم خلف النوافذ
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime, f = dt * 60;
   idle += dt;
 
@@ -576,7 +578,13 @@ function loop() {
   }
   camera.lookAt(lookAt);
   renderer.render(scene, camera);
+  // قياس السرعة: إن كان الجهاز بطيئًا نخفض الجودة تلقائيًا
+  if (fps.on) { fps.n++; fps.t += dt;
+    if (fps.t > 2.5) { const avg = fps.n / fps.t; fps.on = false;
+      if (avg < 48 && quality > 1) { quality = 1; resize(); if (avg < 35) dust.visible = false; }
+    } }
 }
+const fps = { on: false, n: 0, t: 0 };
 
 // =====================================================
 //  النوافذ
@@ -707,7 +715,6 @@ $('#btnCsv').addEventListener('click', async () => {
     document.fonts.load('700 14px Tajawal'), document.fonts.load('500 18px Tajawal')
   ]).catch(() => {});
   [LOGO_Y, LOGO_E, LOGO_S] = await Promise.all([loadImg('assets/yamal-green.svg'), loadImg('assets/eatizaz-green.svg'), loadImg('assets/school-emblem.svg')]);
-  shadowMat = new THREE.MeshBasicMaterial({ map: drawShadow(), transparent: true, depthWrite: false, opacity: 0.9 });
   ghostMat = new THREE.MeshBasicMaterial({ map: drawGhost(), transparent: true, depthWrite: false });
   buildDecor(); buildChevrons(); buildDust();
   loop();
