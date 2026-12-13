@@ -27,7 +27,7 @@ $('#schoolName').textContent = SCHOOL.name;
 $('#credits').innerHTML =
   `<span>${SCHOOL.name}</span><span class="dot"></span>` +
   `<span>تصميم وإعداد: <b>${SCHOOL.designer}</b></span><span class="dot"></span>` +
-  `<span>قائدة المدرسة: <b>${SCHOOL.principal}</b></span>`;
+  `<span>مديرة المدرسة: <b>${SCHOOL.principal}</b></span>`;
 $('#fGrade').innerHTML = GRADES.map((g) => `<option>${g}</option>`).join('');
 
 // =====================================================

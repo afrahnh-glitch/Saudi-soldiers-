@@ -18,7 +18,7 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 2
         && request.resource.data.name.size() <= 20
-        && request.resource.data.role in ['طالبة', 'معلمة', 'إدارية']
+        && request.resource.data.role in ['طالبة', 'معلمة', 'إدارية', 'ولي أمر']
         && request.resource.data.grade is string
         && request.resource.data.grade.size() <= 20
         && request.resource.data.text is string
