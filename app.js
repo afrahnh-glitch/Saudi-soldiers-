@@ -3,7 +3,7 @@
 //  تصميم وإعداد: أ. أفراح الحربي — الثانوية الثانية بعنيزة
 // =====================================================
 import * as THREE from 'three';
-import { firebaseConfig, SCHOOL, GRADES, EXTRA_BLOCKED_WORDS } from './config.js?v=10';
+import { firebaseConfig, SCHOOL, GRADES, EXTRA_BLOCKED_WORDS } from './config.js?v=11';
 
 const gsap = window.gsap;
 const $ = (s) => document.querySelector(s);
@@ -12,13 +12,13 @@ const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth < 820;
 let quality = MOBILE ? 1.5 : 2;   // أقصى كثافة بكسل
 
 // ---------- إعدادات الجدار ----------
-const R = 8;                 // نصف قطر الجدار
-const ROWS = 3;
+const R = 10;                // نصف قطر الجدار
+const ROWS = 4;
 const CW = 1.75, CH = 2.19;  // مقاس البطاقة
-const ROW_Y = [2.5, 0, -2.5];
+const ROW_Y = [3.75, 1.25, -1.25, -3.75];
 const STEP = (CW + 0.32) / R;
-const MAXCOL = 22;
-const MAX_MSGS = MOBILE ? 42 : 60;         // أحدث 60 رسالة تظهر على الجدار
+const MAXCOL = 30;
+const MAX_MSGS = 100;         // أحدث 60 رسالة تظهر على الجدار
 const TEX_W = 360, TEX_H = 450;
 
 // ---------- النصوص الثابتة ----------
@@ -279,7 +279,7 @@ try {
 const scene = new THREE.Scene();
 const BG = new THREE.Color('#0b3532');
 scene.background = BG;
-scene.fog = new THREE.Fog(BG, 11, 25);
+scene.fog = new THREE.Fog(BG, 13, 32);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 80);
 const camBase = new THREE.Vector3(0, 0.35, 3.6);
 const lookAt = new THREE.Vector3(0, -0.55, -R);
@@ -302,16 +302,16 @@ function buildDecor() {
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.BackSide, opacity: op, depthWrite: false, fog: true }));
     m.position.y = y; wall.add(m); return m;
   };
-  bandTop = mk(4.25, 0.62, 5, 1);
-  bandBottom = mk(-4.05, 0.42, 7, 0.55);
+  bandTop = mk(5.5, 0.62, 6, 1);
+  bandBottom = mk(-5.3, 0.42, 8, 0.55);
 
   // خطوط ضوئية رفيعة
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x1fa65a, transparent: true, opacity: 0.75 });
-  [3.88, 4.62].forEach((y) => { const r = new THREE.Mesh(new THREE.TorusGeometry(R + 0.2, 0.012, 6, 160), ringMat); r.rotation.x = Math.PI / 2; r.position.y = y; wall.add(r); });
+  [5.13, 5.87].forEach((y) => { const r = new THREE.Mesh(new THREE.TorusGeometry(R + 0.2, 0.012, 6, 160), ringMat); r.rotation.x = Math.PI / 2; r.position.y = y; wall.add(r); });
 
   const floor = new THREE.Mesh(new THREE.CircleGeometry(R + 1.5, 96),
     new THREE.MeshBasicMaterial({ map: drawFloor(), transparent: true, depthWrite: false }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = -4.5; wall.add(floor);
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -5.8; wall.add(floor);
 }
 
 // الشيفرونات العائمة (من هوية الحملة)
@@ -343,7 +343,7 @@ function buildDust() {
   const cA = new THREE.Color('#ffffff'), cB = new THREE.Color('#27c06a'), cC = new THREE.Color('#E9DDC8');
   for (let i = 0; i < N; i++) {
     const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 6.2;
-    pos.set([Math.sin(a) * r, -4.5 + Math.random() * 9.5, -Math.cos(a) * r], i * 3);
+    pos.set([Math.sin(a) * r, -5.8 + Math.random() * 12, -Math.cos(a) * r], i * 3);
     const c = [cA, cB, cC][i % 3]; col.set([c.r, c.g, c.b], i * 3); speed[i] = 0.002 + Math.random() * 0.006;
   }
   const g = new THREE.BufferGeometry();
@@ -372,7 +372,7 @@ function pinSlot(k) { return baseSlot(k); }
 let T = 0;
 function slotsCount() {
   const n = cards.length + pins.length;
-  return Math.min(MAXCOL * ROWS, Math.max(ROWS * 8, Math.ceil((n + 1) / ROWS) * ROWS + ROWS));
+  return Math.min(MAXCOL * ROWS, Math.max(ROWS * 7, Math.ceil((n + 1) / ROWS) * ROWS + ROWS));
 }
 function makeObj(material, isGhost) {
   const obj = new THREE.Group();
@@ -620,7 +620,7 @@ function loop() {
   chevGroup.rotation.y = view.rot * 0.35;   // اختلاف منظر مع دوران الجدار
 
   const p = dust.geometry.attributes.position, sp = dust.userData.speed;
-  for (let i = 0; i < sp.length; i++) { let y = p.getY(i) + sp[i] * f; if (y > 5) y = -4.5; p.setY(i, y); }
+  for (let i = 0; i < sp.length; i++) { let y = p.getY(i) + sp[i] * f; if (y > 6.2) y = -5.8; p.setY(i, y); }
   p.needsUpdate = true;
 
   if (!gsap.isTweening(camera.position)) {
