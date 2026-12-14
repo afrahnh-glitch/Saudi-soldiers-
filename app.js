@@ -3,7 +3,7 @@
 //  تصميم وإعداد: أ. أفراح الحربي — الثانوية الثانية بعنيزة
 // =====================================================
 import * as THREE from 'three';
-import { firebaseConfig, SCHOOL, GRADES, EXTRA_BLOCKED_WORDS } from './config.js?v=9';
+import { firebaseConfig, SCHOOL, GRADES, EXTRA_BLOCKED_WORDS } from './config.js?v=10';
 
 const gsap = window.gsap;
 const $ = (s) => document.querySelector(s);
@@ -715,7 +715,49 @@ function toast(msg) {
 
 // ---------- القراءة ----------
 let reading = null;
-function openRead(m) { reading = m; $('#mRead h2').textContent = m.pinned ? (m.label || 'رسالة مديرة المدرسة') : 'رسالة إلى بطل'; $('#rText').textContent = m.text; $('#rSig').textContent = sigOf(m); openModal('#mRead'); }
+// ترتيب القراءة = ترتيب الجدار (المثبتة أولًا ثم الأحدث فالأقدم)
+const readList = () => [...pins, ...cards].map((c) => c.m);
+function fillRead(m) {
+  reading = m;
+  $('#mRead h2').textContent = m.pinned ? (m.label || 'رسالة مديرة المدرسة') : 'رسالة إلى بطل';
+  $('#rText').textContent = m.text; $('#rSig').textContent = sigOf(m);
+  const L = readList(), i = L.findIndex((x) => x.id === m.id);
+  $('#rPos').textContent = `${(i + 1).toLocaleString('ar-SA')} / ${L.length.toLocaleString('ar-SA')}`;
+  $('#rPrev').disabled = i <= 0; $('#rNext').disabled = i >= L.length - 1;
+}
+function openRead(m) { fillRead(m); const el = $('#mRead .paper'); el.scrollTop = 0; gsap.set(el, { x: 0, rotation: 0 }); openModal('#mRead'); }
+// dir = +1 التالية (الأقدم، تأتي من اليسار) | -1 السابقة
+function stepRead(dir) {
+  const L = readList(), i = L.findIndex((x) => x.id === reading?.id), n = L[i + dir];
+  const el = $('#mRead .paper');
+  if (!n) { gsap.fromTo(el, { x: 0 }, { x: dir * 18, duration: .12, yoyo: true, repeat: 1 }); return; }
+  gsap.killTweensOf(el);
+  gsap.to(el, { x: dir * innerWidth * 0.9, rotation: dir * 4, opacity: 0, duration: .22, ease: 'power2.in', onComplete: () => {
+    fillRead(n); el.scrollTop = 0;
+    gsap.fromTo(el, { x: -dir * innerWidth * 0.9, rotation: -dir * 4, opacity: 0 }, { x: 0, rotation: 0, opacity: 1, duration: .32, ease: 'power3.out' });
+  } });
+  $('#rHint').style.display = 'none';
+}
+$('#rNext').addEventListener('click', () => stepRead(1));
+$('#rPrev').addEventListener('click', () => stepRead(-1));
+(() => {
+  const el = $('#mRead .paper'); let sx = 0, sy = 0, dx = 0, on = false, horiz = null;
+  el.addEventListener('touchstart', (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; on = true; horiz = null; }, { passive: true });
+  el.addEventListener('touchmove', (e) => {
+    if (!on) return; const t = e.touches[0]; dx = t.clientX - sx; const dy = t.clientY - sy;
+    if (horiz === null && Math.hypot(dx, dy) > 10) horiz = Math.abs(dx) > Math.abs(dy) * 1.2;
+    if (horiz) { e.preventDefault(); gsap.set(el, { x: dx * 0.6, rotation: dx * 0.01 }); }
+  }, { passive: false });
+  el.addEventListener('touchend', () => {
+    if (!on) return; on = false;
+    if (horiz && Math.abs(dx) > 60) stepRead(dx > 0 ? 1 : -1);   // السحب لليمين = التالية
+    else if (horiz) gsap.to(el, { x: 0, rotation: 0, duration: .25, ease: 'power2.out' });
+  });
+})();
+addEventListener('keydown', (e) => {
+  if (!$('#mRead').classList.contains('open')) return;
+  if (e.key === 'ArrowLeft') stepRead(1); if (e.key === 'ArrowRight') stepRead(-1);
+});
 $('#btnDel').addEventListener('click', async () => {
   if (!reading || !confirmDel()) return;
   try { await store.remove(reading.id); closeModal('#mRead'); } catch (e) { alert('تعذّر الحذف'); }
